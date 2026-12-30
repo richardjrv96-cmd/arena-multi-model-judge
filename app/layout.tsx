@@ -11,7 +11,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Arena — multi-model comparator",
   description:
-    "Compare AI models side by side with live streaming, then let blind judges score them on the S.O.U.N.D. rubric.",
+    "Compare AI models side by side with live streaming, then let blind judges score them on a five-point rubric.",
 };
 
 export default function RootLayout({

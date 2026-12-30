@@ -22,10 +22,13 @@ how different models actually stack up on a given task.
 
 - **Real-time parallel streaming** — every selected model answers simultaneously, each in its own column, token by token.
 - **One key, every provider** — a single OpenRouter API key powers both free (`:free`) and premium models across providers.
+- **Automatic backup** — free models are often busy, so each one falls back to the paid version of the same model instead of failing.
+- **One-click examples** — a first visit can run a full comparison without writing anything.
 - **Blind judging** — responses are anonymized (A, B, C…) before scoring, so judges can't favor a particular model by name (avoids self-preference bias).
 - **Standard 5-criterion rubric** — each answer is scored 0–10 on Accuracy, Reasoning, Completeness, Clarity, and Safety (0–50 total).
 - **Multi-judge agreement** — with two or more judges, Arena reports how often they agree on the winner.
-- **Automatic retry with backoff** — transient rate limits (HTTP 429) and provider errors are retried with exponential backoff before surfacing a failure.
+- **Automatic retry with backoff** — rate limits (HTTP 429), provider errors, empty answers, and unusable verdicts are retried before showing a failure.
+- **Limits for a public demo** — questions have a maximum length and each visitor a number of calls, so nobody can spend the whole budget.
 - **Server-side API key** — all OpenRouter calls go through a Next.js API route; the key never reaches the browser.
 
 ## Tech stack
@@ -70,7 +73,6 @@ hit **Compare**. When the responses finish, choose your judges and run **Judge b
 
 ## Notes
 
-Free-tier models are convenient for trying Arena out, but they share limited capacity on
-OpenRouter and can be rate-limited or temporarily unavailable. Arena retries automatically,
-but for consistent results, premium models accessed through your own OpenRouter key are
-considerably more reliable.
+Models come and go on OpenRouter. The whole list lives in [`lib/models.ts`](./lib/models.ts),
+so replacing one means editing a single line. The models selected on a first visit are paid
+but very cheap: together they cost under a tenth of a cent per question.

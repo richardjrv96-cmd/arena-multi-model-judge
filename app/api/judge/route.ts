@@ -1,5 +1,6 @@
 import { completeText, withRetry, OpenRouterError } from "@/lib/openrouter";
-import { getModel } from "@/lib/models";
+import { getModel, MAX_PROMPT_CHARS } from "@/lib/models";
+import { isOverLimit, LIMIT_MESSAGE } from "@/lib/limit";
 import { clampScore } from "@/lib/rubric";
 import type { AnswerScore, JudgeVerdict } from "@/lib/types";
 
@@ -48,7 +49,7 @@ function extractJson(text: string): unknown {
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
   if (start === -1 || end === -1 || end < start) {
-    throw new Error("No JSON object found in judge response.");
+    throw new Error("No JSON object found.");
   }
   return JSON.parse(candidate.slice(start, end + 1));
 }
@@ -62,9 +63,10 @@ function normalize(raw: unknown, answers: AnonAnswer[]): AnswerScore[] {
     if (typeof r?.label === "string") byLabel.set(r.label.trim().toUpperCase(), r);
   }
 
-  // Always return one entry per known answer label, so aggregation is stable.
+  // A verdict that skips an answer would count as a zero for it, so it isn't valid.
   return answers.map((a) => {
-    const r = byLabel.get(a.label.toUpperCase()) ?? {};
+    const r = byLabel.get(a.label.toUpperCase());
+    if (!r) throw new Error(`No score for answer ${a.label}.`);
     return {
       label: a.label,
       scores: {
@@ -99,7 +101,8 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  if (!judgeSlug || !getModel(judgeSlug)) {
+  const judge = judgeSlug ? getModel(judgeSlug) : undefined;
+  if (!judge) {
     return Response.json({ error: "Unknown judge model." }, { status: 400 });
   }
   if (!prompt || !Array.isArray(answers) || answers.length === 0) {
@@ -108,13 +111,22 @@ export async function POST(req: Request): Promise<Response> {
       { status: 400 },
     );
   }
+  if (isOverLimit(req, "judge", 20)) {
+    return Response.json({ error: LIMIT_MESSAGE }, { status: 429 });
+  }
+  prompt = String(prompt).slice(0, MAX_PROMPT_CHARS);
+  answers = answers
+    .slice(0, 12)
+    .map((a) => ({ label: String(a?.label), text: String(a?.text ?? "").slice(0, 20000) }));
 
   try {
-    // Retry on 429 / transient provider errors with backoff before giving up.
-    const text = await withRetry(
-      () =>
-        completeText({
+    // Retry with backoff on 429, transient provider errors, and unusable verdicts.
+    const scores = await withRetry(
+      async () => {
+        const text = await completeText({
           model: judgeSlug,
+          backup: judge.backup,
+          shortThinking: judge.tier === "premium",
           jsonMode: true,
           temperature: 0,
           messages: [
@@ -122,11 +134,16 @@ export async function POST(req: Request): Promise<Response> {
             { role: "user", content: buildUserMessage(prompt, answers) },
           ],
           signal: req.signal,
-        }),
+        });
+        try {
+          return normalize(extractJson(text), answers);
+        } catch (err) {
+          console.error("[judge]", judgeSlug, err instanceof Error ? err.message : err);
+          throw new OpenRouterError(`${judge.label} didn't return valid scores.`, 502);
+        }
+      },
       { signal: req.signal },
     );
-
-    const scores = normalize(extractJson(text), answers);
     const verdict: JudgeVerdict = { judgeSlug, scores };
     return Response.json(verdict);
   } catch (err) {

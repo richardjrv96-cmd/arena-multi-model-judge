@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect } from "react";
+import { MAX_PROMPT_CHARS } from "@/lib/models";
 
 export function PromptBar({
   value,
@@ -42,14 +43,18 @@ export function PromptBar({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKey}
         rows={2}
+        maxLength={MAX_PROMPT_CHARS}
+        aria-label="Your question"
         placeholder="Ask anything — every selected model answers in parallel…"
         className="w-full resize-none bg-transparent px-4 pt-4 pb-2 text-[15px] leading-relaxed text-foreground placeholder:text-faint outline-none thin-scroll"
       />
       <div className="flex items-center justify-between px-3 pb-3 pt-1">
         <span className="text-xs text-faint">
           {selectedCount} model{selectedCount === 1 ? "" : "s"} selected
-          <span className="mx-2 text-hairline-strong">·</span>
-          <kbd className="font-mono text-[11px] text-muted">⌘↵</kbd> to run
+          <span className="hidden sm:inline">
+            <span className="mx-2 text-hairline-strong">·</span>
+            <kbd className="font-mono text-[11px] text-muted">⌘↵</kbd> to run
+          </span>
         </span>
         <button
           onClick={onSubmit}

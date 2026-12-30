@@ -64,31 +64,31 @@ function Row({
   return (
     <li
       className={[
-        "px-5 py-4 transition-colors",
+        "px-4 py-4 transition-colors sm:px-5",
         isWinner ? "bg-accent-dim" : "",
       ].join(" ")}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         <span
           className={[
-            "w-6 shrink-0 text-center font-mono text-sm",
+            "w-4 shrink-0 sm:w-6 text-center font-mono text-sm",
             isWinner ? "text-accent" : "text-faint",
           ].join(" ")}
         >
           {answer.rank}
         </span>
 
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-hairline-strong font-mono text-xs text-muted">
+        <span className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md border border-hairline-strong font-mono text-xs text-muted sm:flex">
           {answer.label}
         </span>
 
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           {model && (
-            <span className={`h-4 w-4 ${isWinner ? "text-accent" : "text-muted"}`}>
+            <span className={`hidden h-4 w-4 shrink-0 sm:block ${isWinner ? "text-accent" : "text-muted"}`}>
               <ModelIcon provider={model.provider} />
             </span>
           )}
-          <span className="truncate text-sm font-medium text-foreground">
+          <span className="text-sm font-medium text-foreground">
             {modelLabel(answer.slug)}
           </span>
           {isWinner && (
@@ -102,7 +102,7 @@ function Row({
           <span className="font-mono text-base text-foreground">
             {answer.meanTotal.toFixed(1)}
           </span>
-          <span className="text-xs text-faint">/ 50</span>
+          <span className="text-xs text-muted">/ 50</span>
         </div>
 
         <button
@@ -115,7 +115,7 @@ function Row({
       </div>
 
       {/* Rubric breakdown bars */}
-      <div className="mt-3 grid grid-cols-5 gap-2 pl-10">
+      <div className="mt-3 grid grid-cols-5 gap-2.5 sm:gap-2 sm:pl-10">
         {RUBRIC_DIMENSIONS.map((d) => {
           const v = answer.meanScores[d.key];
           return (
@@ -143,7 +143,7 @@ function Row({
       </div>
 
       {open && (
-        <div className="mt-4 space-y-2 pl-10">
+        <div className="mt-4 space-y-2 sm:pl-10">
           {answer.comments.length === 0 && (
             <p className="text-xs text-faint">No comments from judges.</p>
           )}
