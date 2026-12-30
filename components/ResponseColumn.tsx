@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Model } from "@/lib/types";
+import { Answer } from "./Answer";
 import { ModelIcon } from "./ModelIcon";
 
 export type RunStatus =
@@ -99,9 +100,7 @@ export function ResponseColumn({
             </span>
           </div>
         ) : run.text ? (
-          <p className={`whitespace-pre-wrap ${run.status === "streaming" ? "caret" : ""}`}>
-            {run.text}
-          </p>
+          <Answer text={run.text} streaming={run.status === "streaming"} />
         ) : run.status === "streaming" || run.status === "pending" ? (
           <ThinkingDots />
         ) : (
