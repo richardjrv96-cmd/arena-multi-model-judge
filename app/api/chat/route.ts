@@ -6,7 +6,8 @@ import {
   RETRY_BACKOFF_MS,
   OpenRouterError,
 } from "@/lib/openrouter";
-import { getModel } from "@/lib/models";
+import { getModel, MAX_PROMPT_CHARS } from "@/lib/models";
+import { isOverLimit, LIMIT_MESSAGE } from "@/lib/limit";
 
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -66,12 +67,23 @@ export async function POST(req: Request) {
   if (!prompt || typeof prompt !== "string") {
     return Response.json({ error: "Missing 'prompt'." }, { status: 400 });
   }
-  if (!getModel(slug)) {
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return Response.json(
+      { error: `Your question is too long. Keep it under ${MAX_PROMPT_CHARS.toLocaleString("en-US")} characters.` },
+      { status: 400 },
+    );
+  }
+  const model = getModel(slug);
+  if (!model) {
     return Response.json(
       { error: `Unknown model '${slug}'.` },
       { status: 400 },
     );
   }
+  if (isOverLimit(req, "chat", 60)) {
+    return Response.json({ error: LIMIT_MESSAGE }, { status: 429 });
+  }
+  const { backup, tier } = model;
 
   const encoder = new TextEncoder();
   const send = (obj: unknown) => encoder.encode(`data: ${JSON.stringify(obj)}\n\n`);
@@ -85,6 +97,9 @@ export async function POST(req: Request) {
     try {
       const upstream = await callOpenRouter({
         model: slug,
+        backup,
+        // Every premium model in the registry thinks before it answers.
+        shortThinking: tier === "premium",
         stream: true,
         messages: [{ role: "user", content: prompt }],
         signal: req.signal,
@@ -130,6 +145,9 @@ export async function POST(req: Request) {
             controller.enqueue(send({ delta }));
           }
         }
+      }
+      if (!committed) {
+        return { kind: "retry", reason: "This model sent back an empty answer." };
       }
       return { kind: "complete" };
     } catch (err) {
