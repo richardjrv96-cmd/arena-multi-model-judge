@@ -21,6 +21,8 @@ export interface Model {
   /** Provider key — drives the brand icon. */
   provider: Provider;
   tier: Tier;
+  /** Paid version of the same free model, used only when the free one is busy. */
+  backup?: string;
   /** Pre-selected when the app loads. */
   defaultSelected?: boolean;
   /** Pre-selected as a judge when the app loads. */

@@ -1,112 +1,109 @@
 import type { Model } from "./types";
 
 /* ───────────────────────────────────────────────────────────────────────────
-   MODEL REGISTRY — this is the one place to edit which models appear in Arena.
+   MODEL REGISTRY: the one place to edit which models appear in Arena.
 
    To add a model:
-     1. Find its exact id on https://openrouter.ai/models  (e.g. "openai/gpt-4o").
+     1. Find its exact id on https://openrouter.ai/models  (e.g. "openai/gpt-oss-120b").
      2. Add an entry below with that `slug`, a short `label`, a `provider`
-        (drives the brand icon — see lib/types.ts Provider + components/ModelIcon),
+        (drives the brand icon, see lib/types.ts Provider + components/ModelIcon),
         and a `tier` ("free" or "premium").
      3. Optionally set `defaultSelected` (pre-ticked for comparison) and/or
         `defaultJudge` (pre-ticked as a judge).
 
-   "free" models carry the ":free" suffix and cost nothing on OpenRouter.
-   "premium" models use the SAME OpenRouter API key but are billed per token.
+   "free" models carry the ":free" suffix. They are often busy, so each one has a
+   `backup`: the paid version of the same model, which OpenRouter uses by itself
+   when the free one can't answer. It costs a tiny fraction of a cent.
+   "premium" models use the SAME OpenRouter API key and are billed per token.
 
-   NOTE: OpenRouter's free catalog changes often. The free entries below were
-   valid when this was written; if one stops working, swap its slug for a
-   current ":free" id from the link above. Examples that were NOT available as
-   free at build time but you can add if/when OpenRouter offers them:
-     // { slug: "google/gemini-2.0-flash-exp:free", label: "Gemini Flash", provider: "google", tier: "free" },
-     // { slug: "deepseek/deepseek-chat-v3-0324:free", label: "DeepSeek V3", provider: "deepseek", tier: "free" },
+   The pre-ticked models are paid on purpose. Free models come and go, and a
+   first visit should always work. Together they cost under a tenth of a cent.
+
+   Every id was checked against https://openrouter.ai/api/v1/models on 2026-12-29.
 ─────────────────────────────────────────────────────────────────────────── */
 
 export const MODELS: Model[] = [
   // ── Free tier (no cost) ──────────────────────────────────────────────────
-  // NOTE: a slug being present in OpenRouter's catalog does NOT guarantee its
-  // free endpoint is serving — large free models are frequently rate-limited or
-  // have "no available provider instances", which surfaces as a provider error.
-  // The models below were chosen for healthier free endpoints; if one starts
-  // failing, the in-app error now shows the real reason and you can swap it for
-  // another ":free" id from https://openrouter.ai/models
-  // Stable picks first (pre-selected). The heaviest/most popular free models
-  // (e.g. Nemotron Super 120B, Qwen3 Coder 480B) saturate fastest and 429 most,
-  // so we favor smaller / lighter-active variants here. Automatic retries on the
-  // server (see lib/openrouter withRetry) smooth over transient rate limits.
-  // Other low-traffic free options you can swap in if needed (need new icons):
-  //   cohere/north-mini-code:free · liquid/lfm-2.5-1.2b-instruct:free
   {
-    slug: "openai/gpt-oss-120b:free",
-    label: "GPT-OSS 120B",
-    provider: "openai",
-    tier: "free",
-    defaultSelected: true,
-    defaultJudge: true,
-  },
-  {
-    slug: "openai/gpt-oss-20b:free",
-    label: "GPT-OSS 20B",
-    provider: "openai",
-    tier: "free",
-    defaultSelected: true,
-  },
-  {
-    slug: "meta-llama/llama-3.2-3b-instruct:free",
-    label: "Llama 3.2 3B",
-    provider: "meta",
-    tier: "free",
-    defaultSelected: true,
-  },
-  {
-    slug: "nvidia/nemotron-nano-9b-v2:free",
-    label: "Nemotron Nano 9B",
-    provider: "nvidia",
-    tier: "free",
-  },
-  {
-    slug: "qwen/qwen3-next-80b-a3b-instruct:free",
-    label: "Qwen3 Next 80B",
-    provider: "qwen",
+    slug: "google/gemma-4-31b-it:free",
+    backup: "google/gemma-4-31b-it",
+    label: "Gemma 4 31B",
+    provider: "google",
     tier: "free",
   },
   {
     slug: "google/gemma-4-26b-a4b-it:free",
+    backup: "google/gemma-4-26b-a4b-it",
     label: "Gemma 4 26B",
     provider: "google",
+    tier: "free",
+  },
+  {
+    slug: "nvidia/nemotron-3.5-lightning:free",
+    backup: "nvidia/nemotron-3.5-lightning",
+    label: "Nemotron 3.5 Lightning",
+    provider: "nvidia",
     tier: "free",
   },
 
   // ── Premium tier (same API key, billed per token) ────────────────────────
   {
-    slug: "openai/gpt-4o",
-    label: "GPT-4o",
+    slug: "anthropic/claude-haiku-5.5",
+    label: "Claude Haiku 5.5",
+    provider: "anthropic",
+    tier: "premium",
+    defaultSelected: true,
+  },
+  {
+    slug: "deepseek/deepseek-v4.1-flash",
+    label: "DeepSeek V4.1 Flash",
+    provider: "deepseek",
+    tier: "premium",
+    defaultSelected: true,
+  },
+  {
+    slug: "mistralai/mistral-5-flash",
+    label: "Mistral 5 Flash",
+    provider: "mistral",
+    tier: "premium",
+    defaultSelected: true,
+  },
+  {
+    slug: "openai/gpt-oss-120b",
+    label: "GPT-OSS 120B",
     provider: "openai",
+    tier: "premium",
+    defaultJudge: true,
+  },
+  {
+    slug: "qwen/qwen4-35b-a3b",
+    label: "Qwen4 35B",
+    provider: "qwen",
     tier: "premium",
   },
   {
-    slug: "anthropic/claude-sonnet-4.6",
-    label: "Claude Sonnet 4.6",
+    slug: "anthropic/claude-sonnet-5.6",
+    label: "Claude Sonnet 5.6",
     provider: "anthropic",
     tier: "premium",
     defaultJudge: true,
   },
   {
-    slug: "x-ai/grok-4.20",
-    label: "Grok 4.20",
+    slug: "openai/gpt-6.2-sol",
+    label: "GPT-6.2 Sol",
+    provider: "openai",
+    tier: "premium",
+  },
+  {
+    slug: "google/gemini-4-hydrogen",
+    label: "Gemini 4 Hydrogen",
+    provider: "google",
+    tier: "premium",
+  },
+  {
+    slug: "x-ai/grok-4.7",
+    label: "Grok 4.7",
     provider: "xai",
-    tier: "premium",
-  },
-  {
-    slug: "deepseek/deepseek-chat-v3.1",
-    label: "DeepSeek V3.1",
-    provider: "deepseek",
-    tier: "premium",
-  },
-  {
-    slug: "mistralai/mistral-small-3.2-24b-instruct",
-    label: "Mistral Small 3.2",
-    provider: "mistral",
     tier: "premium",
   },
 ];
@@ -133,3 +130,6 @@ export const DEFAULT_JUDGES = MODELS.filter((m) => m.defaultJudge).map(
 
 /** Max judges allowed in the blind panel. */
 export const MAX_JUDGES = 3;
+
+/** Longest question Arena accepts. It keeps one visitor from spending the whole budget. */
+export const MAX_PROMPT_CHARS = 6000;

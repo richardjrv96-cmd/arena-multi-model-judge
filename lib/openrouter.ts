@@ -10,9 +10,9 @@ import "server-only";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
-/** Default output cap — keeps responses within what free lanes allow and
- *  avoids absurd requests (some clients/providers otherwise ask for 65536). */
-export const DEFAULT_MAX_TOKENS = 2000;
+/** Default output cap. Most current models think before they answer and that
+ *  counts too, so a lower cap can cut an answer before its first word. */
+export const DEFAULT_MAX_TOKENS = 4000;
 
 /** Backoff schedule (ms) for automatic retries: ~1.5s, then ~3s. */
 export const RETRY_BACKOFF_MS = [1500, 3000];
@@ -24,6 +24,11 @@ export interface ChatMessage {
 
 interface CallOptions {
   model: string;
+  /** Paid version of the same model. OpenRouter tries it when `model` is busy. */
+  backup?: string;
+  /** For models that think before they answer: keep it short, so answers come
+   *  fast and don't run out of room. */
+  shortThinking?: boolean;
   messages: ChatMessage[];
   stream?: boolean;
   temperature?: number;
@@ -42,15 +47,23 @@ export class OpenRouterError extends Error {
   }
 }
 
+/** What a visitor can understand and act on. The full detail goes to the log. */
+const FRIENDLY: Record<number, string> = {
+  402: "Arena has run out of credit for this model.",
+  404: "This model is no longer available.",
+  408: "This model took too long to answer. Try again.",
+  429: "This model is busy right now. Try again in a minute.",
+  502: "This model's provider is having problems. Try again in a minute.",
+  503: "This model's provider is having problems. Try again in a minute.",
+};
+
 /**
- * Turn an OpenRouter error payload into a human-readable string.
+ * Turn an OpenRouter error payload into a message for the page.
  *
  * OpenRouter errors look like:
  *   { error: { code, message, metadata: { provider_name, raw } } }
  * and can arrive either as a non-200 body OR as a frame inside a 200 SSE
- * stream (e.g. the dreaded generic "Provider returned error"). This pulls out
- * the underlying provider name and raw upstream message so failures are
- * actually diagnosable instead of opaque.
+ * stream (e.g. the dreaded generic "Provider returned error").
  */
 export function formatOpenRouterError(
   input: unknown,
@@ -68,6 +81,7 @@ export function formatOpenRouterError(
   const code = err.code;
   const meta = err.metadata as Record<string, unknown> | undefined;
 
+  // The provider name and its raw message are what make a failure diagnosable.
   let extra = "";
   if (meta?.provider_name) extra += ` [provider: ${meta.provider_name}]`;
   if (meta?.raw != null) {
@@ -75,8 +89,11 @@ export function formatOpenRouterError(
       typeof meta.raw === "string" ? meta.raw : JSON.stringify(meta.raw);
     if (raw && raw !== message) extra += ` — ${raw.slice(0, 300)}`;
   }
+  const detail = `${message}${code != null ? ` (code ${code})` : ""}${extra}`;
 
-  return `${message}${code != null ? ` (code ${code})` : ""}${extra}`;
+  const friendly = FRIENDLY[Number(code)];
+  if (friendly) console.error("[openrouter]", detail);
+  return friendly ?? detail;
 }
 
 /** Whether an error is worth retrying: rate limits (429) and transient
@@ -179,8 +196,9 @@ export async function callOpenRouter(opts: CallOptions): Promise<Response> {
       ...attribution(),
     },
     body: JSON.stringify({
-      model: opts.model,
+      ...(opts.backup ? { models: [opts.model, opts.backup] } : { model: opts.model }),
       messages: opts.messages,
+      ...(opts.shortThinking ? { reasoning: { effort: "low" } } : {}),
       stream: opts.stream ?? false,
       temperature: opts.temperature,
       max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
