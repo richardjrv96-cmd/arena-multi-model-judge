@@ -11,6 +11,13 @@ import { ResponseColumn, type Run, type ColumnVerdict } from "@/components/Respo
 import { JudgePanel } from "@/components/JudgePanel";
 import { Leaderboard } from "@/components/Leaderboard";
 
+/** One-click questions for a first visit. */
+const EXAMPLES = [
+  "Explain inflation to a 10-year-old in three sentences.",
+  "A farmer has 17 sheep. All but 9 run away. How many are left, and why do people get this wrong?",
+  "Write three taglines for a burger place that nobody has heard of yet. Say which one is best.",
+];
+
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [submittedPrompt, setSubmittedPrompt] = useState("");
@@ -53,9 +60,9 @@ export default function Home() {
   }
 
   // ── Compare ──────────────────────────────────────────────────────────────
-  async function runCompare() {
+  async function runCompare(question = prompt) {
     const slugs = MODELS.filter((m) => selected.has(m.slug)).map((m) => m.slug);
-    if (slugs.length === 0 || !prompt.trim()) return;
+    if (slugs.length === 0 || !question.trim()) return;
 
     // Reset any prior run / judging.
     chatAbort.current?.abort();
@@ -65,7 +72,7 @@ export default function Home() {
 
     setBoard(null);
     setJudgeError(null);
-    setSubmittedPrompt(prompt);
+    setSubmittedPrompt(question);
     setOrder(slugs);
     setRuns(
       Object.fromEntries(
@@ -85,7 +92,7 @@ export default function Home() {
       slugs.map((slug) =>
         streamChat(
           slug,
-          prompt,
+          question,
           {
             onDelta: (t) =>
               update(slug, (r) => ({
@@ -242,7 +249,7 @@ export default function Home() {
         <PromptBar
           value={prompt}
           onChange={setPrompt}
-          onSubmit={runCompare}
+          onSubmit={() => runCompare()}
           running={running}
           canSubmit={!running && prompt.trim().length > 0 && selected.size > 0}
           selectedCount={selected.size}
@@ -300,12 +307,29 @@ export default function Home() {
       )}
 
       {!hasCompared && (
-        <div className="mt-16 flex flex-1 items-center justify-center pb-20">
-          <p className="max-w-md text-center text-sm leading-relaxed text-faint">
+        <div className="mt-14 flex flex-1 flex-col items-center gap-8 pb-20">
+          <p className="max-w-md text-center text-sm leading-relaxed text-muted">
             Write a prompt, pick a few models, and watch them answer side by side
             in real time. Then let a panel of blind judges score them on a{" "}
-            <span className="text-muted">standard</span> rubric.
+            <span className="text-foreground">standard</span> rubric.
           </p>
+          <div className="flex w-full max-w-2xl flex-col gap-2">
+            <p className="text-xs text-muted">Try one of these:</p>
+            {EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  setPrompt(example);
+                  runCompare(example);
+                }}
+                className="rounded-xl border border-hairline bg-surface px-4 py-3 text-left text-sm text-foreground/90 transition-colors hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
